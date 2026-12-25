@@ -1,9 +1,9 @@
 /* Fish outline: finds the fish on the phone itself, returns a closed path of [x,y] fractions. */
 {
 let wk,seq=0;const wait=new Map();
-const page=async a=>{if(!self.runNet)await new Promise((r,j)=>{const e=document.createElement('script');e.src='outline.js';e.onload=r;e.onerror=j;document.head.append(e)});return runNet(a)};
-const infer=a=>{if(wk===undefined)try{wk=new Worker('outline.js');wk.onmessage=e=>{const w=wait.get(e.data.id);wait.delete(e.data.id);e.data.m?w?.r(e.data.m):w?.j(e.data.x)};wk.onerror=e=>{e.preventDefault();wk=null;for(const w of wait.values())w.j('worker');wait.clear()}}catch{wk=null}
-  return wk?new Promise((r,j)=>{const id=++seq;wait.set(id,{r,j});wk.postMessage({id,a})}).catch(()=>page(a)):page(a)};
+const page=async(a,k)=>{if(!self.runNet)await new Promise((r,j)=>{const e=document.createElement('script');e.src='outline.js';e.onload=r;e.onerror=j;document.head.append(e)});return(k=='fish'?runFish:runNet)(a)};
+const infer=(a,k)=>{if(wk===undefined)try{wk=new Worker('outline.js');wk.onmessage=e=>{const w=wait.get(e.data.id);wait.delete(e.data.id);e.data.m?w?.r(e.data.m):w?.j(e.data.x)};wk.onerror=e=>{e.preventDefault();wk=null;for(const w of wait.values())w.j('worker');wait.clear()}}catch{wk=null}
+  return wk?new Promise((r,j)=>{const id=++seq;wait.set(id,{r,j});wk.postMessage({id,a,k})}).catch(()=>page(a,k)):page(a,k)};
 async function mask(cv,x,y,w,h){const S=320,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(cv,x,y,w,h,0,0,S,S);const d=g.getImageData(0,0,S,S).data,a=new Float32Array(S*S*3);let m=1;for(let i=0;i<d.length;i++)if(i%4<3&&d[i]>m)m=d[i];const M=[.485,.456,.406],D=[.229,.224,.225];for(let i=0;i<S*S;i++)for(let k=0;k<3;k++)a[i*3+k]=(d[i*4+k]/m-M[k])/D[k];
   return infer(a)}
 /* biggest solid blob in the mask, walked round its edge */
@@ -23,6 +23,15 @@ window.fishOutline=async(s,o={})=>{const S=320,W=s.w,H=s.h;let b=o.box;if(!b){co
     let m=await mask(s.c,X,Y,w,h);if(o.flip??k){const f=document.createElement('canvas');f.width=Math.round(w);f.height=Math.round(h);const g=f.getContext('2d');g.translate(f.width,0);g.scale(-1,1);g.drawImage(s.c,X,Y,w,h,0,0,f.width,f.height);const z=flipM(await mask(f,0,0,f.width,f.height),S);m=m.map((v,i)=>(v+z[i])/2)}
     const u=trace(o.gf===0?(N=S,m):snap(s.c,X,Y,w,h,m,S,N),N,o.th??.36);if(u.n<N*N*.06){if(!P)break;else break}P=u.P.map(p=>[(X+p[0]/N*w)/W,(Y+p[1]/N*h)/H]);b=[(X+u.b[0]/N*w)/W,(Y+u.b[1]/N*h)/H,(X+u.b[2]/N*w)/W,(Y+u.b[3]/N*h)/H]}
   if(!P&&b.P)P=b.P.map(p=>[p[0]/S,p[1]/S]);if(!P||P.length<40)return null;return even(smooth(P,2),260)};
+/* Is it really a fish? Looks at the outlined part and at the whole picture. Above 0 = fish. */
+const F=224,boxOf=P=>{const b=[1,1,0,0];for(const [x,y] of P){b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],y);b[2]=Math.max(b[2],x);b[3]=Math.max(b[3],y)}return b};
+const tile=(draw)=>{const c=document.createElement('canvas');c.width=c.height=F;const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#7f7f7f';g.fillRect(0,0,F,F);g.imageSmoothingQuality='high';draw(g);const d=g.getImageData(0,0,F,F).data,a=new Float32Array(F*F*3);for(let i=0;i<F*F;i++)for(let k=0;k<3;k++)a[i*3+k]=d[i*4+k]/127.5-1;return a};
+const join=L=>{const a=new Float32Array(L.length*F*F*3);L.forEach((l,i)=>a.set(l,i*F*F*3));return a};
+const put=(g,c,x,y,w,h)=>{const k=F/Math.max(w,h);g.drawImage(c,x,y,w,h,(F-w*k)/2,(F-h*k)/2,w*k,h*k)};
+window.fishCheck=async(s,P)=>{const W=s.w,H=s.h,L=[tile(g=>put(g,s.c,0,0,W,H))];if(P){const b=boxOf(P),m=Math.max((b[2]-b[0])*W,(b[3]-b[1])*H)*.08,x=Math.max(0,b[0]*W-m),y=Math.max(0,b[1]*H-m),w=Math.min(W,b[2]*W+m)-x,h=Math.min(H,b[3]*H+m)-y;L.push(tile(g=>put(g,s.c,x,y,w,h)))}const r=(await infer(join(L),'fish')).s;return{all:r[0],cut:r[1]??-9,s:P?(r[0]*.4+r[1]*.6):r[0]}};
+/* which species photos look most like it: the fish alone, laid level, both ways up */
+window.fishKin=async(s,P)=>{const [a,b]=fishEnds(P,s.w,s.h),t=Math.atan2((b[1]-a[1])*s.h,(b[0]-a[0])*s.w);const Q=P.map(p=>[p[0]*s.w,p[1]*s.h]),R=Q.map(([x,y])=>[x*Math.cos(t)+y*Math.sin(t),-x*Math.sin(t)+y*Math.cos(t)]),x0=Math.min(...R.map(p=>p[0])),x1=Math.max(...R.map(p=>p[0])),y0=Math.min(...R.map(p=>p[1])),y1=Math.max(...R.map(p=>p[1])),k=F/1.06/Math.max(x1-x0,y1-y0);
+  let best={};for(const f of[1,-1]){const r=(await infer(tile(g=>{g.translate(F/2,F/2);g.scale(k,k*f);g.translate(-(x0+x1)/2,-(y0+y1)/2);g.rotate(-t);g.beginPath();Q.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.clip();g.drawImage(s.c,0,0,s.w,s.h)}),'fish')).like;for(const i in r)best[i]=Math.max(best[i]??-1,r[i])}return best};
 /* does the outline have the build of a fish? */
 window.fishLike=(P,W,H)=>{let a=0,x0=1,x1=0,y0=1,y1=0;P.forEach((p,i)=>{const q=P[(i+1)%P.length];a+=p[0]*q[1]-q[0]*p[1];x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])});a=Math.abs(a/2);if(a<.015||a>.6)return false;const [u,v]=fishEnds(P,W,H),L=Math.hypot((u[0]-v[0])*W,(u[1]-v[1])*H),mid=a*W*H/L,r=L/mid;const edge=(x0<.012)+(x1>.988)+(y0<.012)+(y1>.988);return r>2.1&&r<22&&edge<2};
 /* the two ends of the fish: farthest pair on the outline */

@@ -1,5 +1,5 @@
 /* Keeps the whole app on the phone so it works without signal. */
-const V='damwys-992b9160d4',T='damwys-tiles',FILES=["app.js", "apple-touch-icon.png", "bass.svg", "cards.js", "fish.bin", "geo.js", "icon-192.png", "icon-512.png", "icon-maskable.png", "index.html", "leaflet.css", "leaflet.js", "manifest.webmanifest", "map.bin", "net.js", "onest.woff2", "outline.js", "scan.js", "species.js", "suncalc.js", "tf-simd.js", "tf-wasm.min.js", "tf.min.js"];
+const V='damwys-cb513df22e',T='damwys-tiles',FILES=["app.js", "apple-touch-icon.png", "bass.svg", "cards.js", "fish.bin", "fishnet.js", "geo.js", "icon-192.png", "icon-512.png", "icon-maskable.png", "index.html", "leaflet.css", "leaflet.js", "manifest.webmanifest", "map.bin", "net.js", "onest.woff2", "outline.js", "scan.js", "species.js", "suncalc.js", "tf-simd.js", "tf-wasm.min.js", "tf.min.js"];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(async c=>{for(const f of FILES){const r=await fetch(f,{cache:'no-cache'});if(!r.ok)throw f;await c.put(f,r)}}).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!=V&&x!=T).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!='GET')return;
